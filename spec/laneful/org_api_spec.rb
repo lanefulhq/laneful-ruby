@@ -2,9 +2,9 @@
 
 require 'spec_helper'
 
-RSpec.describe Laneful::Client do
+RSpec.describe Laneful::OrgClient do
   let(:base) { 'https://api.laneful.net/v1' }
-  let(:client) { described_class.new('https://api.laneful.net', 'token') }
+  let(:client) { described_class.new('token') }
 
   def stub(method, path, response, **opts)
     req = stub_request(method, "#{base}#{path}")
@@ -201,6 +201,17 @@ RSpec.describe Laneful::Client do
         expect(error.error_message).to eq('DNS lookups unavailable')
       }
     end
+  end
+
+  it 'defaults to the organization API host' do
+    expect(described_class::DEFAULT_BASE_URL).to eq('https://api.laneful.net')
+    expect(client.base_url).to eq('https://api.laneful.net')
+    expect(described_class.new('token', base_url: 'http://localhost:8080').base_url).to eq('http://localhost:8080')
+  end
+
+  it 'keeps sending and organization methods on separate clients' do
+    expect(Laneful::Client.method_defined?(:list_domains)).to be(false)
+    expect(described_class.method_defined?(:send_email)).to be(false)
   end
 
   it 'sends skip_suppressions and exposes drop reasons' do

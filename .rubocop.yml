@@ -19,7 +19,7 @@ Metrics/MethodLength:
 Metrics/ClassLength:
   Max: 150
   Exclude:
-    - 'lib/laneful/client.rb'
+    - 'lib/laneful/org_client.rb'
     - 'lib/laneful/models.rb'
     - 'lib/laneful/org_models.rb'
 

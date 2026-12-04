@@ -191,7 +191,7 @@ RSpec.describe Laneful::Client do
 
   describe 'organization APIs' do
     let(:org_url) { 'https://api.laneful.net' }
-    let(:org_client) { described_class.new(org_url, auth_token) }
+    let(:org_client) { Laneful::OrgClient.new(auth_token) }
 
     it 'lists unsubscribe groups with query params' do
       stub_request(:get, "#{org_url}/v1/workspaces/21183/unsubscribe-groups?limit=50&search=news")
@@ -304,7 +304,7 @@ RSpec.describe Laneful::Client do
         workspace_ids: [21_183, 21_197],
         start_date: '2026-09-03'
       ).to_query
-      encoded = described_class.default_options[:query_string_normalizer].call(query)
+      encoded = Laneful::OrgClient.default_options[:query_string_normalizer].call(query)
       expect(encoded).to include('workspace_ids=21183')
       expect(encoded).to include('workspace_ids=21197')
       expect(encoded).not_to include('workspace_ids[]')
