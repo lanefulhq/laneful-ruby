@@ -121,12 +121,17 @@ module Laneful
   # organization for one hour. A repeated request with the same key is answered with
   # status "accepted" (and no message IDs) and sends nothing. Keys are 1 to 36 bytes.
   class MailSettings
-    attr_reader :sandbox_mode, :return_message_ids, :idempotency_key
+    attr_reader :sandbox_mode, :return_message_ids, :idempotency_key, :skip_suppressions
 
-    def initialize(sandbox_mode: nil, return_message_ids: nil, idempotency_key: nil)
+    # sandbox_mode validates the request without sending; it skips validation of the emails and
+    # the API key. return_message_ids needs exactly one recipient per email. skip_suppressions
+    # sends even to addresses on the workspace's bounce and unsubscribe suppression lists, for
+    # senders that keep their own suppression list.
+    def initialize(sandbox_mode: nil, return_message_ids: nil, idempotency_key: nil, skip_suppressions: nil)
       @sandbox_mode = sandbox_mode
       @return_message_ids = return_message_ids
       @idempotency_key = idempotency_key
+      @skip_suppressions = skip_suppressions
       validate_idempotency_key!
     end
 
@@ -134,7 +139,8 @@ module Laneful
       new(
         sandbox_mode: data['sandbox_mode'],
         return_message_ids: data['return_message_ids'],
-        idempotency_key: data['idempotency_key']
+        idempotency_key: data['idempotency_key'],
+        skip_suppressions: data['skip_suppressions']
       )
     end
 
@@ -143,6 +149,7 @@ module Laneful
       hash['sandbox_mode'] = sandbox_mode unless sandbox_mode.nil?
       hash['return_message_ids'] = return_message_ids unless return_message_ids.nil?
       hash['idempotency_key'] = idempotency_key unless idempotency_key.nil?
+      hash['skip_suppressions'] = skip_suppressions unless skip_suppressions.nil?
       hash
     end
 
@@ -150,7 +157,7 @@ module Laneful
       return false unless other.is_a?(MailSettings)
 
       sandbox_mode == other.sandbox_mode && return_message_ids == other.return_message_ids &&
-        idempotency_key == other.idempotency_key
+        idempotency_key == other.idempotency_key && skip_suppressions == other.skip_suppressions
     end
 
     def eql?(other)
@@ -158,7 +165,7 @@ module Laneful
     end
 
     def hash
-      [sandbox_mode, return_message_ids, idempotency_key].hash
+      [sandbox_mode, return_message_ids, idempotency_key, skip_suppressions].hash
     end
 
     private

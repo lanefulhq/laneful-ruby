@@ -72,11 +72,11 @@ module Laneful
   class Domain
     attr_reader :domain, :tracking, :return_path, :verified, :tracking_verified,
                 :return_path_verified, :dkim1_verified, :dkim2_verified,
-                :dmarc_verified, :require_tls, :email_track_id
+                :dmarc_verified, :require_tls, :email_track_id, :dns_records
 
     def initialize(domain:, tracking: '', return_path: '', verified: false, tracking_verified: false,
                    return_path_verified: false, dkim1_verified: false, dkim2_verified: false,
-                   dmarc_verified: false, require_tls: false, email_track_id: '')
+                   dmarc_verified: false, require_tls: false, email_track_id: '', dns_records: [])
       @domain = domain
       @tracking = tracking
       @return_path = return_path
@@ -88,6 +88,8 @@ module Laneful
       @dmarc_verified = dmarc_verified
       @require_tls = require_tls
       @email_track_id = email_track_id
+      # DNS records the domain needs (DnsRecord); verify_domain also sets each record's status.
+      @dns_records = dns_records || []
     end
 
     def self.from_hash(data)
@@ -102,7 +104,8 @@ module Laneful
         dkim2_verified: truthy?(data['dkim2_verified']),
         dmarc_verified: truthy?(data['dmarc_verified']),
         require_tls: truthy?(data['require_tls']),
-        email_track_id: data['email_track_id'] || ''
+        email_track_id: data['email_track_id'] || '',
+        dns_records: (data['dns_records'] || []).map { |record| DnsRecord.from_hash(record) }
       )
     end
 
@@ -119,7 +122,7 @@ module Laneful
         'dmarc_verified' => dmarc_verified,
         'require_tls' => require_tls,
         'email_track_id' => email_track_id
-      }
+      }.tap { |hash| hash['dns_records'] = dns_records.map(&:to_hash) unless dns_records.empty? }
     end
 
     def self.truthy?(value)

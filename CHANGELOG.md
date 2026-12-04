@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.0.0] - 2026-12-04
+
+### Added
+- The rest of the Organization API: workspaces, lanes, tracks, email usage and stats, webhooks (with signing secrets), bounces, unsubscribes, API keys, the domain fleet radar, queue depth, and Google Postmaster domain stats and compliance reports
+- `MailSettings` `skip_suppressions`, to send to addresses on the workspace's suppression lists
+- `Domain#dns_records`: the DNS records a domain needs, each with its status after `verify_domain`
+- `Laneful::DropReason` constants for the `reason` of drop events
+
+### Changed
+- **Breaking:** organization methods (domains, unsubscribe groups, analytics and everything added above) moved from `Laneful::Client` to the new `Laneful::OrgClient`, which defaults to `https://api.laneful.net`. The sending API and the organization API are on different hosts and take different API keys (`send_only` and `api_only`; only `full_access` works with both), so one client could not call both. `Laneful::Client` keeps sending. Replace `Laneful::Client.new('https://api.laneful.net', key)` with `Laneful::OrgClient.new(key)`
+- Documented `verify_domain`'s 400, 429 and 503 errors, sandbox mode skipping email and API key validation, `return_message_ids` needing one recipient per email, and retrying a 408 with the same idempotency key
+- `Laneful::OrgClient` documents `read_only` keys, which can only call the methods that read
+
+### Fixed
+- `ApiException#error_message` now reads the organization API's `{"message": ...}` error bodies (request validation and unknown routes) instead of reporting "Unknown API error", and gives a failed lane creation's error code and message together
+- A 404 with an API error body (for example "Workspace not found") raises `ApiException` with that message; only a 404 without one still raises `HttpException` suggesting a wrong base URL
+
 ## [1.3.1] - 2026-10-26
 
 ### Fixed

@@ -32,6 +32,36 @@ bundle install
 bundle exec rake install
 ```
 
+## Two clients
+
+Laneful has two APIs on different hosts, and each takes its own kind of API key, so the SDK has two clients:
+
+| Client | Host | API key type | Use it for |
+| --- | --- | --- | --- |
+| `Laneful::Client` | your account's sending host, e.g. `https://your-endpoint.send.laneful.net` | `send_only` or `full_access` | sending email |
+| `Laneful::OrgClient` | `https://api.laneful.net` | `api_only`, `read_only` or `full_access` | workspaces, lanes, tracks, domains, unsubscribe groups, webhooks, suppressions, API keys, usage and analytics |
+
+Only a `full_access` key works with both. An organization API key scoped to one workspace can only call that
+workspace's endpoints; the organization-wide ones (workspaces, lanes, tracks, usage and analytics) need a key for
+the whole organization.
+
+A `read_only` key can call only the methods that read (GET), and can't read a webhook's signing
+secret; anything else is rejected with a 403.
+
+```ruby
+client = Laneful::Client.new(sending_base_url, send_key)
+org = Laneful::OrgClient.new(org_key) # https://api.laneful.net
+```
+
+`Laneful::OrgClient.new(auth_token, base_url:, timeout:)` takes `base_url` to point it at another host, such as a
+test server.
+
+### Upgrading from 1.x
+
+2.0 moves every organization method (domains, unsubscribe groups, analytics and the rest) from `Laneful::Client`
+to `Laneful::OrgClient`. Sending is unchanged. Replace `Laneful::Client.new('https://api.laneful.net', key)` with
+`Laneful::OrgClient.new(key)`.
+
 ## Quick Start
 
 ```ruby
@@ -203,6 +233,9 @@ response = client.send_email(
 # response['message_ids'] is present when return_message_ids is true
 ```
 
+Set `skip_suppressions` to send even to addresses on the workspace's bounce and unsubscribe suppression lists, for senders that keep their own suppression list. Sandbox mode skips validation of the emails and the API key, and returning message IDs needs exactly one recipient per email. A send that fails with HTTP 408 may already have been partly accepted: retry it with the same idempotency key.
+
+
 ### Duplicate send protection
 
 Pass an `idempotency_key` (1 to 36 bytes) and reuse it when you retry a send, for example after a timeout. The client does not retry on its own.
@@ -241,48 +274,45 @@ client = Laneful::Client.new(
 
 ## Domain, unsubscribe groups, and analytics
 
-These endpoints live on the organization API host. Point the client at it
-(`https://api.laneful.net`):
+These endpoints are on `Laneful::OrgClient`, which calls the organization API host with an `api_only`, `read_only` or
+`full_access` key:
 
 ```ruby
-client = Laneful::Client.new(
-  'https://api.laneful.net',
-  'your-auth-token'
-)
+org = Laneful::OrgClient.new('your-org-api-key')
 ```
 
 ### Unsubscribe groups
 
 ```ruby
-groups = client.list_unsubscribe_groups(42, Laneful::ListUnsubscribeGroupsParams.new(limit: 50))
-created = client.create_unsubscribe_group(42, 'Newsletters')
-updated = client.update_unsubscribe_group(42, created.unsubscribe_group_id, 'Weekly Newsletters')
+groups = org.list_unsubscribe_groups(42, Laneful::ListUnsubscribeGroupsParams.new(limit: 50))
+created = org.create_unsubscribe_group(42, 'Newsletters')
+updated = org.update_unsubscribe_group(42, created.unsubscribe_group_id, 'Weekly Newsletters')
 ```
 
 ### Domains
 
 ```ruby
-list = client.list_domains(42, Laneful::ListDomainsParams.new(limit: 50))
-domain = client.create_domain(42, Laneful::CreateDomainRequest.new(
+list = org.list_domains(42, Laneful::ListDomainsParams.new(limit: 50))
+domain = org.create_domain(42, Laneful::CreateDomainRequest.new(
   domain: 'mydomain.com',
   tracking: 'tracking',
   return_path: 'return-path'
 ))
-domain = client.get_domain(42, 'mydomain.com')
-domain = client.verify_domain(42, 'mydomain.com')
+domain = org.get_domain(42, 'mydomain.com')
+domain = org.verify_domain(42, 'mydomain.com')
 
 # Set the email track; pass '' to clear it, or omit email_track_id to leave it unchanged
-domain = client.update_domain(42, 'mydomain.com', Laneful::UpdateDomainRequest.new(
+domain = org.update_domain(42, 'mydomain.com', Laneful::UpdateDomainRequest.new(
   'e59f0a35-05bc-4516-b585-c06f69c3e67e'
 ))
 
-client.delete_domain(42, 'mydomain.com')
+org.delete_domain(42, 'mydomain.com')
 ```
 
 ### Deliverability analytics
 
 ```ruby
-radar = client.list_domain_spam_ratio_radar(
+radar = org.list_domain_spam_ratio_radar(
   Laneful::ListDomainSpamRatioRadarParams.new(
     workspace_ids: [1, 2],
     domain: 'example.com',
@@ -291,12 +321,44 @@ radar = client.list_domain_spam_ratio_radar(
   )
 )
 
-postmaster = client.list_google_postmaster_spam_reports(
+postmaster = org.list_google_postmaster_spam_reports(
   Laneful::ListGooglePostmasterSpamReportsParams.new(domain: 'example.com')
 )
 
-snds = client.list_snds_reports(Laneful::ListSndsReportsParams.new(ip: '203.0.113.5'))
+snds = org.list_snds_reports(Laneful::ListSndsReportsParams.new(ip: '203.0.113.5'))
 ```
+
+### Workspaces, lanes, tracks, webhooks, suppressions and API keys
+
+`Laneful::OrgClient` covers the whole Organization API. Lanes are sending paths (a dedicated IP or your own SMTP relay), tracks group lanes, and an API key sends through a track. Webhooks are limited to 5 per workspace; creating one returns its signing secret, and updating one replaces it whole, so a batch mode or transformation type you leave out resets to `false` and `laneful`. A new API key's secret is only returned when it is created. For a relay lane, TLS on means TLS from the start of the connection (implicit TLS, usually port 465); leave it off for STARTTLS (usually port 587).
+
+```ruby
+ws = org.create_workspace('Marketing')
+
+relay = Laneful::RelayLane.new(hostname: 'smtp.example.com', username: 'user', port: 465, use_tls: true,
+                               password: 'secret')
+lane_id = org.create_lane(Laneful::CreateLaneRequest.relay('Relay', relay))
+track = org.create_track(Laneful::CreateTrackRequest.new(title: 'Transactional', lane_ids: [lane_id]))
+
+hook = org.create_webhook(ws.workspace_id, Laneful::WebhookConfigRequest.new(
+  webhook_url: 'https://example.com/hooks/laneful', event_types: %w[bounce drop]
+))
+puts hook.signing_secret # verify payloads with it
+
+key = org.create_api_key(ws.workspace_id, Laneful::ApiKeyRequest.new(name: 'Backend', track_id: track.track_id))
+puts key.key # only returned now
+
+org.delete_bounces(ws.workspace_id, ['user@example.com'])
+org.delete_unsubscribes(ws.workspace_id, ['user@example.com'])
+
+stats = org.get_email_stats(Laneful::TimeSeriesParams.new(granularity: 'day'))
+fleet = org.list_domain_fleet_radar
+depth = org.get_queue_depth
+reports = org.list_google_postmaster_compliance_reports(Laneful::GooglePostmasterParams.new(latest_only: true))
+```
+
+Email stats count events on the UTC day they happened, so a day can show more deliveries than sends. The domain fleet radar ranks every sending domain by deliverability health (worst first), and queue depth (enterprise only) shows mail waiting for delivery per track and mailbox provider. `verify_domain` now returns each required DNS record with its status (`verified`, `missing`, `invalid` or `multiple_records`); it fails with 429 when checks are rate limited and 503 when DNS lookups are unavailable, so retry those later.
+
 
 ## Webhook Verification
 
@@ -352,17 +414,34 @@ end
 Laneful::Client.new(base_url, auth_token, timeout: 30)
 ```
 
-- `base_url` - The base URL of the Laneful API
-- `auth_token` - The authentication token
+- `base_url` - Your account's sending host
+- `auth_token` - A `send_only` or `full_access` API key
 - `timeout` - Request timeout in seconds (optional, default: 30)
 
 #### Methods
 
 - `send_email(email, mail_settings = nil)` - Sends a single email
 - `send_emails(emails, mail_settings = nil)` - Sends multiple emails
+
+### Laneful::OrgClient
+
+#### Constructor
+
+```ruby
+Laneful::OrgClient.new(auth_token, base_url: 'https://api.laneful.net', timeout: 30)
+```
+
+- `auth_token` - An `api_only`, `read_only` or `full_access` API key
+- `base_url` - Organization API host (optional, default: `https://api.laneful.net`)
+- `timeout` - Request timeout in seconds (optional, default: 30)
+
+#### Methods
+
 - `list_unsubscribe_groups` / `create_unsubscribe_group` / `update_unsubscribe_group`
 - `list_domains` / `get_domain` / `create_domain` / `update_domain` / `verify_domain` / `delete_domain`
 - `list_domain_spam_ratio_radar` / `list_google_postmaster_spam_reports` / `list_snds_reports`
+- Workspaces, lanes, tracks, usage and stats, webhooks, bounces and unsubscribes, API keys, the domain fleet
+  radar, queue depth and Google Postmaster domain stats and compliance reports
 
 ### Laneful::Email::Builder
 

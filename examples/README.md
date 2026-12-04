@@ -91,7 +91,7 @@ LANEFUL_WEBHOOK_SECRET=your-webhook-secret bundle exec ruby src/webhook_receiver
 | Variable | Description | Example |
 |----------|-------------|---------|
 | `LANEFUL_BASE_URL` | Your Laneful API endpoint | `https://your-subdomain.z1.send.dev.laneful.net` |
-| `LANEFUL_AUTH_TOKEN` | Your Laneful API token | `priv-YourAuthTokenHere` |
+| `LANEFUL_AUTH_TOKEN` | `send_only` or `full_access` API key for sending | `priv-YourAuthTokenHere` |
 | `LANEFUL_FROM_EMAIL` | Verified sender email | `sender@yourdomain.com` |
 | `LANEFUL_TO_EMAILS` | Comma-separated recipient emails | `user1@example.com,user2@example.com` |
 
@@ -103,6 +103,7 @@ LANEFUL_WEBHOOK_SECRET=your-webhook-secret bundle exec ruby src/webhook_receiver
 | `LANEFUL_WEBHOOK_SECRET` | Webhook secret for webhook examples | `your-webhook-secret` |
 | `LANEFUL_WEBHOOK_URL` | Webhook URL for webhook examples | `https://your-domain.com/webhook` |
 | `LANEFUL_ORG_BASE_URL` | Organization API host | `https://api.laneful.net` |
+| `LANEFUL_ORG_AUTH_TOKEN` | `api_only` or `full_access` API key for the org API examples | `priv-YourOrgApiKeyHere` |
 | `LANEFUL_WORKSPACE_ID` | Workspace ID for org API examples | `1` |
 
 ## Example Features

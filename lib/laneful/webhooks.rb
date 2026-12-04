@@ -4,6 +4,15 @@ require 'json'
 require 'openssl'
 
 module Laneful
+  # Reasons Laneful gives in the "reason" field of drop events. Other strings may be added
+  # later, so handle unknown values.
+  module DropReason
+    SUPPRESSED = 'suppressed'
+    INVALID_X_LANEFUL_API_HEADER = 'invalid X-Laneful-API header'
+    SMTP_LOOP = 'SMTP loop'
+    UNKNOWN = 'unknown'
+  end
+
   # Utility class for verifying webhook signatures and processing webhook payloads
   class WebhookVerifier
     ALGORITHM = 'sha256'
