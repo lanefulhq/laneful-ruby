@@ -203,6 +203,9 @@ response = client.send_email(
 # response['message_ids'] is present when return_message_ids is true
 ```
 
+Set `skip_suppressions` to send even to addresses on the workspace's bounce and unsubscribe suppression lists, for senders that keep their own suppression list. Sandbox mode skips validation of the emails and the API key, and returning message IDs needs exactly one recipient per email. A send that fails with HTTP 408 may already have been partly accepted: retry it with the same idempotency key.
+
+
 ### Duplicate send protection
 
 Pass an `idempotency_key` (1 to 36 bytes) and reuse it when you retry a send, for example after a timeout. The client does not retry on its own.
@@ -297,6 +300,38 @@ postmaster = client.list_google_postmaster_spam_reports(
 
 snds = client.list_snds_reports(Laneful::ListSndsReportsParams.new(ip: '203.0.113.5'))
 ```
+
+### Workspaces, lanes, tracks, webhooks, suppressions and API keys
+
+The client covers the whole Organization API. Lanes are sending paths (a dedicated IP or your own SMTP relay), tracks group lanes, and an API key sends through a track. Webhooks are limited to 5 per workspace; creating one returns its signing secret, and updating one replaces it whole, so a batch mode or transformation type you leave out resets to `false` and `laneful`. A new API key's secret is only returned when it is created. For a relay lane, TLS on means TLS from the start of the connection (implicit TLS, usually port 465); leave it off for STARTTLS (usually port 587).
+
+```ruby
+ws = client.create_workspace('Marketing')
+
+relay = Laneful::RelayLane.new(hostname: 'smtp.example.com', username: 'user', port: 465, use_tls: true,
+                               password: 'secret')
+lane_id = client.create_lane(Laneful::CreateLaneRequest.relay('Relay', relay))
+track = client.create_track(Laneful::CreateTrackRequest.new(title: 'Transactional', lane_ids: [lane_id]))
+
+hook = client.create_webhook(ws.workspace_id, Laneful::WebhookConfigRequest.new(
+  webhook_url: 'https://example.com/hooks/laneful', event_types: %w[bounce drop]
+))
+puts hook.signing_secret # verify payloads with it
+
+key = client.create_api_key(ws.workspace_id, Laneful::ApiKeyRequest.new(name: 'Backend', track_id: track.track_id))
+puts key.key # only returned now
+
+client.delete_bounces(ws.workspace_id, ['user@example.com'])
+client.delete_unsubscribes(ws.workspace_id, ['user@example.com'])
+
+stats = client.get_email_stats(Laneful::TimeSeriesParams.new(granularity: 'day'))
+fleet = client.list_domain_fleet_radar
+depth = client.get_queue_depth
+reports = client.list_google_postmaster_compliance_reports(Laneful::GooglePostmasterParams.new(latest_only: true))
+```
+
+Email stats count events on the UTC day they happened, so a day can show more deliveries than sends. The domain fleet radar ranks every sending domain by deliverability health (worst first), and queue depth (enterprise only) shows mail waiting for delivery per track and mailbox provider. `verify_domain` now returns each required DNS record with its status (`verified`, `missing`, `invalid` or `multiple_records`); it fails with 429 when checks are rate limited and 503 when DNS lookups are unavailable, so retry those later.
+
 
 ## Webhook Verification
 
