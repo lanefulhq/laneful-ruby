@@ -77,10 +77,7 @@ module Laneful
       when 200, 201, 202, 204
         parse_success_response(response)
       when 404
-        raise HttpException.new(
-          "API endpoint not found (404). Check your base URL. Requested: #{response.request.last_uri}",
-          response.code
-        )
+        raise_not_found(response)
       else
         handle_error_response(response)
       end
@@ -97,9 +94,24 @@ module Laneful
       JSON.parse(response.body)
     end
 
+    # A 404 without an API error body likely means a wrong base URL.
+    def raise_not_found(response)
+      body = begin
+        JSON.parse(response.body.to_s)
+      rescue JSON::ParserError
+        nil
+      end
+      handle_error_response(response) if api_error_message(body)
+
+      raise HttpException.new(
+        "API endpoint not found (404). Check your base URL. Requested: #{response.request.last_uri}",
+        response.code
+      )
+    end
+
     def handle_error_response(response)
       error_data = parse_error_response(response)
-      error_message = error_data['error'] || 'Unknown API error'
+      error_message = api_error_message(error_data) || 'Unknown API error'
       details = error_data['details'] || ''
       full_error = details.empty? ? error_message : "#{error_message} - #{details}"
 
@@ -108,6 +120,19 @@ module Laneful
         response.code,
         full_error
       )
+    end
+
+    # Most errors are {"error": "..."}; request-validation errors and unknown routes on the
+    # organization API are {"message": "..."}; a failed lane creation has both, an error code
+    # and a message.
+    def api_error_message(error_data)
+      return nil unless error_data.is_a?(Hash)
+
+      error = error_data['error'].is_a?(String) && !error_data['error'].empty? ? error_data['error'] : nil
+      message = error_data['message'].is_a?(String) && !error_data['message'].empty? ? error_data['message'] : nil
+      return "#{error}: #{message}" if error && message && error != message
+
+      error || message
     end
 
     def parse_error_response(response)

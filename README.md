@@ -39,11 +39,14 @@ Laneful has two APIs on different hosts, and each takes its own kind of API key,
 | Client | Host | API key type | Use it for |
 | --- | --- | --- | --- |
 | `Laneful::Client` | your account's sending host, e.g. `https://your-endpoint.send.laneful.net` | `send_only` or `full_access` | sending email |
-| `Laneful::OrgClient` | `https://api.laneful.net` | `api_only` or `full_access` | workspaces, lanes, tracks, domains, unsubscribe groups, webhooks, suppressions, API keys, usage and analytics |
+| `Laneful::OrgClient` | `https://api.laneful.net` | `api_only`, `read_only` or `full_access` | workspaces, lanes, tracks, domains, unsubscribe groups, webhooks, suppressions, API keys, usage and analytics |
 
 Only a `full_access` key works with both. An organization API key scoped to one workspace can only call that
 workspace's endpoints; the organization-wide ones (workspaces, lanes, tracks, usage and analytics) need a key for
 the whole organization.
+
+A `read_only` key can call only the methods that read (GET), and can't read a webhook's signing
+secret; anything else is rejected with a 403.
 
 ```ruby
 client = Laneful::Client.new(sending_base_url, send_key)
@@ -271,7 +274,7 @@ client = Laneful::Client.new(
 
 ## Domain, unsubscribe groups, and analytics
 
-These endpoints are on `Laneful::OrgClient`, which calls the organization API host with an `api_only` or
+These endpoints are on `Laneful::OrgClient`, which calls the organization API host with an `api_only`, `read_only` or
 `full_access` key:
 
 ```ruby
@@ -428,7 +431,7 @@ Laneful::Client.new(base_url, auth_token, timeout: 30)
 Laneful::OrgClient.new(auth_token, base_url: 'https://api.laneful.net', timeout: 30)
 ```
 
-- `auth_token` - An `api_only` or `full_access` API key
+- `auth_token` - An `api_only`, `read_only` or `full_access` API key
 - `base_url` - Organization API host (optional, default: `https://api.laneful.net`)
 - `timeout` - Request timeout in seconds (optional, default: 30)
 

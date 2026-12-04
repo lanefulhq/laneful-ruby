@@ -201,6 +201,21 @@ RSpec.describe Laneful::OrgClient do
         expect(error.error_message).to eq('DNS lookups unavailable')
       }
     end
+
+    {
+      'a validation message' => [400, { 'message' => 'request body has an error' }, 'request body has an error'],
+      'a lane error code and message' => [400, { 'error' => 'relay_auth_failed', 'message' => 'SMTP authentication failed' },
+                                          'relay_auth_failed: SMTP authentication failed'],
+      'a not-found error' => [404, { 'code' => 404, 'error' => 'Workspace not found' }, 'Workspace not found']
+    }.each do |name, (status, body, expected)|
+      it "reads #{name}" do
+        stub(:delete, '/workspaces/9', body, status: status)
+        expect { client.delete_workspace(9) }.to raise_error(Laneful::ApiException) { |error|
+          expect(error.status_code).to eq(status)
+          expect(error.error_message).to eq(expected)
+        }
+      end
+    end
   end
 
   it 'defaults to the organization API host' do

@@ -4,7 +4,7 @@ module Laneful
   # Client for the organization API: workspaces, lanes, tracks, domains, unsubscribe groups,
   # webhooks, bounces and unsubscribes, API keys, usage and deliverability analytics.
   #
-  # It needs an api_only or full_access API key. A key scoped to one workspace can only call
+  # It needs an api_only, read_only or full_access API key. A key scoped to one workspace can only call
   # that workspace's endpoints.
   class OrgClient < BaseClient
     DEFAULT_BASE_URL = 'https://api.laneful.net'
