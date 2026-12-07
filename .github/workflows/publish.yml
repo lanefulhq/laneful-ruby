@@ -34,7 +34,12 @@ jobs:
       - uses: ruby/setup-ruby@v1
         with:
           ruby-version: '3.3'
-          bundler-cache: true
+
+      # Older tags have a Gemfile.lock that lists only macOS, which bundle install refuses on Linux
+      - name: Install dependencies
+        run: |
+          bundle lock --add-platform x86_64-linux
+          bundle install --jobs 4
 
       - name: Check the tag matches Laneful::VERSION
         run: |
