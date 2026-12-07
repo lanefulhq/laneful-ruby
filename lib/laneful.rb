@@ -9,7 +9,11 @@ require_relative 'laneful/version'
 require_relative 'laneful/exceptions'
 require_relative 'laneful/models'
 require_relative 'laneful/org_models'
+require_relative 'laneful/resource'
+require_relative 'laneful/org_api_models'
+require_relative 'laneful/base_client'
 require_relative 'laneful/client'
+require_relative 'laneful/org_client'
 require_relative 'laneful/webhooks'
 
 # Laneful Ruby SDK
