@@ -1,0 +1,56 @@
+name: Publish to RubyGems
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release tag to publish, e.g. v2.0.0
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-${{ github.event.release.tag_name || inputs.tag }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    environment: rubygems
+    permissions:
+      contents: read
+      id-token: write # RubyGems trusted publishing
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: '3.3'
+          bundler-cache: true
+
+      - name: Check the tag matches Laneful::VERSION
+        run: |
+          VERSION=$(ruby -e 'require "./lib/laneful/version"; print Laneful::VERSION')
+          if [ "v$VERSION" != "$TAG" ]; then
+            echo "::error::Tag $TAG does not match Laneful::VERSION $VERSION"
+            exit 1
+          fi
+
+      - name: Test
+        run: bundle exec rspec
+
+      - name: Log in to RubyGems
+        uses: rubygems/configure-rubygems-credentials@v1.0.0
+
+      - name: Publish
+        run: |
+          gem build laneful-ruby.gemspec
+          gem push "laneful-ruby-${TAG#v}.gem"
